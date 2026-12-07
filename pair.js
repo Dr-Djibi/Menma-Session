@@ -4,7 +4,6 @@ const pino = require('pino');
 const path = require('path');
 const fs = require('fs-extra');
 const Baileys = require("@whiskeysockets/baileys");
-const { captureAuthState } = require('./lib/auth-state');
 const {
     useMultiFileAuthState,
     fetchLatestBaileysVersion,
@@ -90,7 +89,6 @@ router.get('/', async (req, res) => {
     let sock;
     let isFinished = false;
     let codeSent = false;
-    const capturedKeys = {};
 
     sessions.set(id, { status: 'pending', session: null, code: null, sock: null, lastActive: Date.now() });
 
@@ -100,11 +98,10 @@ router.get('/', async (req, res) => {
         try {
             const { version } = await fetchLatestBaileysVersion();
             const { state, saveCreds } = await useMultiFileAuthState(tempPath);
-            const capturedAuth = captureAuthState(state, capturedKeys);
 
             sock = makeWASocket({
                 version,
-                auth: capturedAuth.auth,
+                auth: state,
                 printQRInTerminal: false,
                 logger: pino({ level: 'silent' }),
                 browser: Browsers.ubuntu("Chrome"),
@@ -199,7 +196,7 @@ router.get('/', async (req, res) => {
                         }
 
                         // Génération du SESSION_ID via Pastebin (indispensable pour le bot réel)
-                        const dataStr = capturedAuth.serialize(credsData);
+                        const dataStr = JSON.stringify(credsData, BufferJSON.replacer);
                         let pasteId = '';
                         try {
                             const result = await pastebin.createPaste(dataStr, 'Menma-MD Session');
@@ -217,7 +214,7 @@ router.get('/', async (req, res) => {
                             const saasWebhookSecret = process.env.SAAS_WEBHOOK_SECRET || 'secret-partage-session';
 
                             try {
-                                console.log(`[${id}] Push de la session (${generatedSessionId}) au SaaS pour l'utilisateur: ${userId}...`);
+                                console.log(`[${id}] Push de la session au SaaS pour l'utilisateur: ${userId}...`);
                                 const response = await axios.post(`${saasApiUrl}/api/bots/session-callback`, {
                                     userId: userId,
                                     sessionId: generatedSessionId
@@ -233,7 +230,7 @@ router.get('/', async (req, res) => {
                                     console.log(`[${id}] ✅ SaaS a bien enregistré la session et lancé le bot.`);
                                     updateSession(id, { status: 'success', session: generatedSessionId });
                                 } else {
-                                    console.error(`[${id}] ❌ Réponse inattendue du SaaS :`, response.status, response.data);
+                                    console.error(`[${id}] ❌ Réponse inattendue du SaaS :`, response.status);
                                     updateSession(id, { status: 'error', session: null });
                                 }
                             } catch (pushErr) {

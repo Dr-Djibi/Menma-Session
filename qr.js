@@ -5,7 +5,6 @@ const QRCode = require('qrcode');
 const path = require('path');
 const fs = require('fs-extra');
 const Baileys = require("@whiskeysockets/baileys");
-const { captureAuthState } = require('./lib/auth-state');
 const {
     useMultiFileAuthState,
     fetchLatestBaileysVersion,
@@ -36,7 +35,6 @@ router.get('/', async (req, res) => {
     let sock;
     let qrSent = false;
     let isFinished = false;
-    const capturedKeys = {};
 
     sessions.set(id, { status: 'pending', session: null, sock: null, lastActive: Date.now() });
 
@@ -45,11 +43,10 @@ router.get('/', async (req, res) => {
         try {
             const { version } = await fetchLatestBaileysVersion();
             const { state, saveCreds } = await useMultiFileAuthState(tempPath);
-            const capturedAuth = captureAuthState(state, capturedKeys);
 
             sock = makeWASocket({
                 version,
-                auth: capturedAuth.auth,
+                auth: state,
                 printQRInTerminal: false,
                 logger: pino({ level: 'silent' }),
                 browser: Browsers.ubuntu("Chrome"),
@@ -137,7 +134,7 @@ router.get('/', async (req, res) => {
                             throw new Error("Credentials invalides ou absents du fichier creds.json.");
                         }
 
-                        const data = capturedAuth.serialize(credsData);
+                        const data = JSON.stringify(credsData, BufferJSON.replacer);
 
                         // Upload to Pastebin
                         let pasteId = "";
