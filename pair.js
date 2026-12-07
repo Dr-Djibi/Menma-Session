@@ -4,10 +4,12 @@ const pino = require('pino');
 const path = require('path');
 const fs = require('fs-extra');
 const Baileys = require("@whiskeysockets/baileys");
+const { captureAuthState } = require('./lib/auth-state');
 const {
     useMultiFileAuthState,
     fetchLatestBaileysVersion,
     Browsers,
+    BufferJSON,
     delay,
     jidNormalizedUser,
     DisconnectReason
@@ -88,6 +90,7 @@ router.get('/', async (req, res) => {
     let sock;
     let isFinished = false;
     let codeSent = false;
+    const capturedKeys = {};
 
     sessions.set(id, { status: 'pending', session: null, code: null, sock: null, lastActive: Date.now() });
 
@@ -97,13 +100,14 @@ router.get('/', async (req, res) => {
         try {
             const { version } = await fetchLatestBaileysVersion();
             const { state, saveCreds } = await useMultiFileAuthState(tempPath);
+            const capturedAuth = captureAuthState(state, capturedKeys);
 
             sock = makeWASocket({
                 version,
-                auth: state,
+                auth: capturedAuth.auth,
                 printQRInTerminal: false,
                 logger: pino({ level: 'silent' }),
-                browser: ["Mac OS", "Safari", "10.15.7"],
+                browser: Browsers.ubuntu("Chrome"),
                 markOnlineOnConnect: false,
                 syncFullHistory: false,
                 connectTimeoutMs: 60000,
@@ -178,7 +182,8 @@ router.get('/', async (req, res) => {
                         for (let i = 0; i < 15; i++) {
                             try {
                                 if (await fs.pathExists(credsFile)) {
-                                    credsData = await fs.readJson(credsFile);
+                                    const rawData = await fs.readFile(credsFile, 'utf-8');
+                                    credsData = JSON.parse(rawData, BufferJSON.reviver);
                                     if (credsData && credsData.me) {
                                         break;
                                     }
@@ -194,7 +199,7 @@ router.get('/', async (req, res) => {
                         }
 
                         // Génération du SESSION_ID via Pastebin (indispensable pour le bot réel)
-                        const dataStr = JSON.stringify(credsData, null, 2);
+                        const dataStr = capturedAuth.serialize(credsData);
                         let pasteId = '';
                         try {
                             const result = await pastebin.createPaste(dataStr, 'Menma-MD Session');

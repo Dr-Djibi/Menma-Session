@@ -5,10 +5,12 @@ const QRCode = require('qrcode');
 const path = require('path');
 const fs = require('fs-extra');
 const Baileys = require("@whiskeysockets/baileys");
+const { captureAuthState } = require('./lib/auth-state');
 const {
     useMultiFileAuthState,
     fetchLatestBaileysVersion,
     Browsers,
+    BufferJSON,
     delay,
     jidNormalizedUser
 } = Baileys;
@@ -34,6 +36,7 @@ router.get('/', async (req, res) => {
     let sock;
     let qrSent = false;
     let isFinished = false;
+    const capturedKeys = {};
 
     sessions.set(id, { status: 'pending', session: null, sock: null, lastActive: Date.now() });
 
@@ -42,13 +45,14 @@ router.get('/', async (req, res) => {
         try {
             const { version } = await fetchLatestBaileysVersion();
             const { state, saveCreds } = await useMultiFileAuthState(tempPath);
+            const capturedAuth = captureAuthState(state, capturedKeys);
 
             sock = makeWASocket({
                 version,
-                auth: state,
+                auth: capturedAuth.auth,
                 printQRInTerminal: false,
                 logger: pino({ level: 'silent' }),
-                browser: Baileys.Browsers.ubuntu("Chrome"),
+                browser: Browsers.ubuntu("Chrome"),
                 markOnlineOnConnect: false,
                 syncFullHistory: false,
             });
@@ -110,15 +114,15 @@ router.get('/', async (req, res) => {
                         const credsFile = path.join(tempPath, 'creds.json');
 
                         // Lecture robuste avec retries pour parer aux lenteurs d'écriture disque
-                        let data = null;
+                        let credsData = null;
                         for (let i = 0; i < 15; i++) {
                             try {
                                 if (await fs.pathExists(credsFile)) {
                                     const rawData = await fs.readFile(credsFile, 'utf-8');
                                     if (rawData.trim().length > 0) {
-                                        const parsed = JSON.parse(rawData);
+                                        const parsed = JSON.parse(rawData, BufferJSON.reviver);
                                         if (parsed && parsed.me) {
-                                            data = rawData;
+                                            credsData = parsed;
                                             break;
                                         }
                                     }
@@ -129,9 +133,11 @@ router.get('/', async (req, res) => {
                             await delay(1000);
                         }
 
-                        if (!data) {
+                        if (!credsData) {
                             throw new Error("Credentials invalides ou absents du fichier creds.json.");
                         }
+
+                        const data = capturedAuth.serialize(credsData);
 
                         // Upload to Pastebin
                         let pasteId = "";
