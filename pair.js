@@ -89,6 +89,7 @@ router.get('/', async (req, res) => {
     let sock;
     let isFinished = false;
     let codeSent = false;
+    let pairingRequested = false;
 
     sessions.set(id, { status: 'pending', session: null, code: null, sock: null, lastActive: Date.now() });
 
@@ -102,14 +103,13 @@ router.get('/', async (req, res) => {
             sock = makeWASocket({
                 version,
                 auth: state,
-                printQRInTerminal: false,
                 logger: pino({ level: 'silent' }),
-                browser: Browsers.ubuntu("Chrome"),
+                browser: Browsers.macOS("Chrome"),
                 markOnlineOnConnect: false,
                 syncFullHistory: false,
                 connectTimeoutMs: 60000,
                 defaultQueryTimeoutMs: 60000,
-                keepAliveIntervalMs: 10000,
+                keepAliveIntervalMs: 30000,
             });
 
             // Associer l'instance de la socket à la session
@@ -122,9 +122,32 @@ router.get('/', async (req, res) => {
 
             sock.ev.on('connection.update', async (update) => {
                 try {
-                    const { connection, lastDisconnect } = update;
+                    const { connection, lastDisconnect, qr } = update;
                     const statusCode = lastDisconnect?.error?.output?.statusCode;
-                    console.log(`[${id}] connection.update → ${connection || 'n/a'}, statusCode: ${statusCode || 'n/a'}`);
+                    console.log(`[${id}] connection.update → ${connection || 'n/a'}, qr: ${!!qr}, statusCode: ${statusCode || 'n/a'}`);
+
+                    // Déclencher requestPairingCode uniquement quand la socket est prête (événement qr) et une seule fois
+                    if (qr && !sock.authState.creds.registered && !pairingRequested && !isFinished) {
+                        pairingRequested = true;
+                        try {
+                            console.log(`[Pair-${id}] Requesting code for: ${cleanNum}`);
+                            const code = await sock.requestPairingCode(cleanNum);
+                            const formattedCode = code?.match(/.{1,4}/g)?.join('-') || code;
+                            console.log(`[Pair-${id}] Code generated successfully: ${formattedCode}`);
+                            updateSession(id, { status: 'pending', code: formattedCode });
+                            codeSent = true;
+                            if (res && !res.headersSent) {
+                                res.json({ code: formattedCode, id });
+                            }
+                        } catch (codeErr) {
+                            pairingRequested = false;
+                            console.error(`[Pair-${id}] Critical error in requestPairingCode:`, codeErr);
+                            updateSession(id, { status: 'error', session: null });
+                            if (res && !res.headersSent) res.status(500).json({ error: 'Impossible de générer le code.' });
+                            await fs.remove(tempPath).catch(() => { });
+                            return;
+                        }
+                    }
 
                     if (connection === 'close') {
                         if (isFinished) return;
@@ -143,12 +166,14 @@ router.get('/', async (req, res) => {
                             return;
                         }
 
+                        const delayMs = statusCode === DisconnectReason.restartRequired ? 500 : 3000;
                         if (codeSent) {
                             console.log(`[${id}] Reconnexion pour maintenir la session de couplage...`);
-                            setTimeout(startSocket, 3000);
+                            setTimeout(startSocket, delayMs);
                         } else {
+                            pairingRequested = false;
                             console.log(`[${id}] Réessai (code pas encore envoyé)...`);
-                            setTimeout(startSocket, 3000);
+                            setTimeout(startSocket, delayMs);
                         }
                     }
 
@@ -275,27 +300,6 @@ router.get('/', async (req, res) => {
                     await fs.remove(tempPath).catch(() => { });
                 }
             });
-
-            if (!sock.authState.creds.registered) {
-                setTimeout(async () => {
-                    try {
-                        console.log(`[Pair-${id}] Requesting code for: ${cleanNum}`);
-                        const code = await sock.requestPairingCode(cleanNum);
-                        const formattedCode = code?.match(/.{1,4}/g)?.join('-') || code;
-                        console.log(`[Pair-${id}] Code generated successfully: ${formattedCode}`);
-                        updateSession(id, { status: 'pending', code: formattedCode });
-                        codeSent = true;
-                        if (res && !res.headersSent) {
-                            res.json({ code: formattedCode, id });
-                        }
-                    } catch (codeErr) {
-                        console.error(`[Pair-${id}] Critical error in requestPairingCode:`, codeErr);
-                        updateSession(id, { status: 'error', session: null });
-                        if (res && !res.headersSent) res.status(500).json({ error: 'Impossible de générer le code.' });
-                        await fs.remove(tempPath).catch(() => { });
-                    }
-                }, 4000);
-            }
 
         } catch (err) {
             console.error(`[${id}] Erreur socket:`, err.message);
