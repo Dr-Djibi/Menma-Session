@@ -20,6 +20,12 @@ import {
   Shield,
   Eye,
   EyeOff,
+  Link2,
+  Plus,
+  Save,
+  CheckCircle2,
+  Radio,
+  Users,
 } from 'lucide-react';
 
 if (typeof window !== 'undefined') {
@@ -46,6 +52,15 @@ interface StatsData {
   bots: BotData[];
 }
 
+interface GroupLinkItem {
+  id?: number;
+  label: string;
+  invite_code: string;
+  is_channel: boolean;
+  enabled: boolean;
+  sort_order?: number;
+}
+
 export default function DashboardPage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -59,6 +74,11 @@ export default function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterOnline, setFilterOnline] = useState<'all' | 'online' | 'offline'>('all');
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const [groupLinks, setGroupLinks] = useState<GroupLinkItem[]>([]);
+  const [isLoadingLinks, setIsLoadingLinks] = useState(false);
+  const [isSavingLinks, setIsSavingLinks] = useState(false);
+  const [linksFeedback, setLinksFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   useGSAP(
     () => {
@@ -117,6 +137,7 @@ export default function DashboardPage() {
 
       setStats(data);
       setIsAuthenticated(true);
+      fetchGroupLinks(password);
       triggerHaptic([30, 50]);
     } catch (err: any) {
       setAuthError(err.message || 'Authentification échouée.');
@@ -126,10 +147,74 @@ export default function DashboardPage() {
     }
   };
 
+  const fetchGroupLinks = async (pwd: string) => {
+    setIsLoadingLinks(true);
+    try {
+      const res = await fetch('/api/dashboard/group-links', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pwd, action: 'list' }),
+      });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.links)) {
+        setGroupLinks(data.links);
+      }
+    } catch (err) {
+      console.error('[Fetch Group Links Error]:', err);
+    } finally {
+      setIsLoadingLinks(false);
+    }
+  };
+
+  const handleSaveGroupLinks = async () => {
+    if (!password) return;
+    setIsSavingLinks(true);
+    setLinksFeedback(null);
+    triggerHaptic(15);
+
+    try {
+      const res = await fetch('/api/dashboard/group-links', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password, action: 'save', links: groupLinks }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        throw new Error(data.error || 'Échec de la sauvegarde.');
+      }
+      if (Array.isArray(data.links)) {
+        setGroupLinks(data.links);
+      }
+      setLinksFeedback({ type: 'success', message: 'Liens enregistrés ! Les bots utiliseront ces liens au prochain démarrage et dans .support.' });
+      triggerHaptic([20, 40]);
+    } catch (err: any) {
+      setLinksFeedback({ type: 'error', message: err.message || 'Erreur lors de la sauvegarde.' });
+      triggerHaptic(50);
+    } finally {
+      setIsSavingLinks(false);
+    }
+  };
+
+  const addGroupLink = () => {
+    setGroupLinks((prev) => [
+      ...prev,
+      { label: '', invite_code: '', is_channel: false, enabled: true },
+    ]);
+  };
+
+  const updateGroupLink = (index: number, patch: Partial<GroupLinkItem>) => {
+    setGroupLinks((prev) => prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item)));
+  };
+
+  const removeGroupLink = (index: number) => {
+    setGroupLinks((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
   const refreshStats = async () => {
     if (!password) return;
     setIsLoadingStats(true);
     triggerHaptic(15);
+    fetchGroupLinks(password);
 
     try {
       const res = await fetch('/api/dashboard/stats', {
@@ -358,6 +443,146 @@ export default function DashboardPage() {
                 {stats?.countries?.length ?? 0}
               </span>
             </div>
+          </div>
+
+          {/* ── GROUP & CHANNEL LINKS MANAGER ── */}
+          <div className="dash-animate glass-panel rounded-2xl p-4 sm:p-6 border border-white/10 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Link2 className="w-4 h-4 text-gold" />
+                  <h2 className="text-base sm:text-lg font-bold text-white">
+                    Liens Groupes &amp; Chaîne (Auto-Join &amp; .support)
+                  </h2>
+                </div>
+                <p className="text-xs text-neutral-400 mt-0.5">
+                  Collez un lien complet (<code className="text-neutral-300">https://chat.whatsapp.com/...</code>) ou juste le code d&apos;invitation.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={addGroupLink}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-neutral-200 font-semibold flex items-center gap-1.5 transition-all touch-scale"
+                >
+                  <Plus className="w-3.5 h-3.5 text-gold" />
+                  <span>Ajouter</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveGroupLinks}
+                  disabled={isSavingLinks || isLoadingLinks}
+                  className="min-h-[38px] px-4 py-1.5 rounded-xl bg-gold hover:bg-gold-light text-dark-950 font-bold text-xs flex items-center gap-1.5 transition-all touch-scale disabled:opacity-60"
+                >
+                  {isSavingLinks ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  <span>Enregistrer</span>
+                </button>
+              </div>
+            </div>
+
+            {linksFeedback && (
+              <div
+                className={`rounded-xl px-3.5 py-2.5 text-xs flex items-center gap-2 border ${
+                  linksFeedback.type === 'success'
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                    : 'bg-red-500/10 border-red-500/30 text-red-300'
+                }`}
+              >
+                {linksFeedback.type === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                )}
+                <span>{linksFeedback.message}</span>
+              </div>
+            )}
+
+            {isLoadingLinks ? (
+              <div className="py-6 text-center text-xs text-neutral-400 flex items-center justify-center gap-2">
+                <RefreshCw className="w-4 h-4 animate-spin text-gold" />
+                <span>Chargement des liens...</span>
+              </div>
+            ) : groupLinks.length === 0 ? (
+              <div className="py-6 text-center text-xs text-neutral-400 border border-dashed border-white/10 rounded-xl">
+                Aucun lien configuré. Cliquez sur &quot;Ajouter&quot; pour en créer un.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {groupLinks.map((link, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl p-3 bg-black/35 border border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+                  >
+                    <input
+                      type="text"
+                      placeholder="Nom (ex: Groupe Support)"
+                      value={link.label}
+                      onChange={(e) => updateGroupLink(idx, { label: e.target.value })}
+                      className="sm:w-44 h-10 px-3 rounded-lg bg-black/50 border border-white/10 text-xs text-white placeholder:text-neutral-500 outline-none focus:border-gold"
+                      aria-label={`Nom du lien ${idx + 1}`}
+                    />
+                    <input
+                      type="text"
+                      placeholder="Code ou URL WhatsApp"
+                      value={link.invite_code}
+                      onChange={(e) => updateGroupLink(idx, { invite_code: e.target.value })}
+                      className="flex-1 h-10 px-3 rounded-lg bg-black/50 border border-white/10 text-xs font-mono text-white placeholder:text-neutral-500 outline-none focus:border-gold"
+                      aria-label={`Code ou lien d'invitation ${idx + 1}`}
+                    />
+                    <div className="flex items-center justify-between sm:justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => updateGroupLink(idx, { is_channel: !link.is_channel })}
+                        className={`h-10 px-2.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 transition-colors ${
+                          link.is_channel
+                            ? 'bg-sky-500/15 border-sky-500/30 text-sky-300'
+                            : 'bg-white/5 border-white/10 text-neutral-300'
+                        }`}
+                        title="Basculer entre Groupe et Chaîne"
+                      >
+                        {link.is_channel ? (
+                          <>
+                            <Radio className="w-3.5 h-3.5" />
+                            <span>Chaîne</span>
+                          </>
+                        ) : (
+                          <>
+                            <Users className="w-3.5 h-3.5" />
+                            <span>Groupe</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => updateGroupLink(idx, { enabled: !link.enabled })}
+                        className={`h-10 px-2.5 rounded-lg border text-[11px] font-semibold transition-colors ${
+                          link.enabled
+                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                            : 'bg-neutral-800 border-white/10 text-neutral-500'
+                        }`}
+                      >
+                        {link.enabled ? 'Actif' : 'Inactif'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => removeGroupLink(idx)}
+                        className="h-10 w-10 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 flex items-center justify-center transition-colors"
+                        aria-label={`Supprimer le lien ${link.label || idx + 1}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* ── SEARCH & FILTER CONTROLS ── */}

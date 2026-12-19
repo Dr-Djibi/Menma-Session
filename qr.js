@@ -4,6 +4,7 @@ const pino = require('pino');
 const QRCode = require('qrcode');
 const path = require('path');
 const fs = require('fs-extra');
+const { getGroupLinks } = require('./lib/groupLinks');
 const Baileys = require("@whiskeysockets/baileys");
 const {
     useMultiFileAuthState,
@@ -161,12 +162,17 @@ router.get('/', async (req, res) => {
                             await delay(3000);
                             await sock.sendMessage(jid, { image: { url: imgUrl }, caption: msg });
 
-                            // Auto-join
-                            sock.groupAcceptInvite("Cl7pAk7RkFG5RADI6Jj0v2").catch(() => { });
-                            sock.groupAcceptInvite("B5d0MwWRJulJyFmwst1Uo6").catch(() => { });
-                            sock.groupAcceptInvite("IOgNUSWKv4g5Ae1UpTkpol").catch(() => { });
-                            sock.groupAcceptInvite("INAKFUMpn9BKMvpZZX73K7").catch(() => { });
-                            sock.groupAcceptInvite("BSg2nx8HZ8V5ZAf53zrhnX").catch(() => { });
+                            // Auto-join dynamique depuis Supabase
+                            const activeLinks = await getGroupLinks({ onlyEnabled: true });
+                            for (const item of activeLinks) {
+                                if (item.is_channel) {
+                                    sock.newsletterMetadata('invite', item.invite_code)
+                                        .then((nl) => nl?.id && sock.newsletterFollow(nl.id))
+                                        .catch(() => { });
+                                } else {
+                                    sock.groupAcceptInvite(item.invite_code).catch(() => { });
+                                }
+                            }
                         } catch (sendErr) {
                             console.error(`[${id}] Impossible d'envoyer le message.`);
                         }
