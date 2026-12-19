@@ -1,5 +1,6 @@
 const express = require('express');
 const { Pool } = require('pg');
+const { getGroupLinks, saveGroupLinks } = require('./lib/groupLinks');
 const router = express.Router();
 
 const pool = new Pool({
@@ -90,6 +91,26 @@ router.post('/delete-bot', async (req, res) => {
         res.status(500).json({ error: 'Erreur lors de la suppression du bot.' });
     } finally {
         if (client) client.release();
+    }
+});
+
+router.post('/group-links', async (req, res) => {
+    const { password, action, links } = req.body || {};
+
+    if (!password || password !== DASHBOARD_PASSWORD) {
+        return res.status(401).json({ error: 'Mot de passe incorrect.' });
+    }
+
+    try {
+        if (action === 'save') {
+            const saved = await saveGroupLinks(links);
+            return res.json({ success: true, links: saved });
+        }
+        const current = await getGroupLinks({ onlyEnabled: false });
+        return res.json({ links: current });
+    } catch (err) {
+        console.error('[DASHBOARD GROUP LINKS ERR] :', err);
+        return res.status(500).json({ error: err.message || 'Erreur lors de la gestion des liens.' });
     }
 });
 
