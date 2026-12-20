@@ -160,7 +160,7 @@ export default function HeroSection() {
         <Link href="/pair" className="w-full sm:w-auto">
           <MagneticButton
             ariaLabel="Obtenir un code de jumelage WhatsApp"
-            className="w-full sm:w-auto min-h-[54px] px-7 py-3.5 rounded-2xl bg-gold hover:bg-gold-light text-dark-950 font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-[0_0_25px_rgba(234,179,8,0.35)] flex items-center justify-center gap-3 transition-all"
+            className="w-full sm:w-auto min-h-[54px] px-7 py-3.5 rounded-2xl bg-gold hover:bg-gold-light text-dark-950 font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-[0_0_25px_rgba(16,185,129,0.32)] flex items-center justify-center gap-3 transition-all"
           >
             <KeyRound className="w-4.5 h-4.5 text-dark-950" />
             <span>CODE DE JUMELAGE</span>

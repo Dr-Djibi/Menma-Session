@@ -54,7 +54,7 @@ export default function TiltCard({ children, className = '' }: TiltCardProps) {
         className="pointer-events-none absolute -inset-px transition-opacity duration-300 rounded-2xl"
         style={{
           opacity: glowPos.opacity,
-          background: `radial-gradient(400px circle at ${glowPos.x}% ${glowPos.y}%, rgba(234, 179, 8, 0.18), transparent 60%)`,
+          background: `radial-gradient(400px circle at ${glowPos.x}% ${glowPos.y}%, rgba(16, 185, 129, 0.16), transparent 60%)`,
         }}
       />
       {children}

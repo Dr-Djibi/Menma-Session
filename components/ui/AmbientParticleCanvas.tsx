@@ -63,12 +63,12 @@ export default function AmbientParticleCanvas() {
         if (p.y < 0) p.y = height;
         if (p.y > height) p.y = 0;
 
-        // Draw particle with gold theme glow
+        // Draw particle with emerald theme glow
         ctx.save();
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(234, 179, 8, ${Math.max(0, p.alpha)})`;
-        ctx.shadowColor = 'rgba(234, 179, 8, 0.8)';
+        ctx.fillStyle = `rgba(16, 185, 129, ${Math.max(0, p.alpha)})`;
+        ctx.shadowColor = 'rgba(16, 185, 129, 0.75)';
         ctx.shadowBlur = p.radius * 4;
         ctx.fill();
         ctx.restore();

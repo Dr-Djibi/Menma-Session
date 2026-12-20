@@ -1,15 +1,15 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap');
 
 :root {
-    --bg-dark: #0a0a0c;
+    --bg-dark: #09090b;
     --bg-card: rgba(16, 16, 20, 0.85);
-    --accent: #C8A84B;
-    --accent-dim: #b8952c;
-    --accent-muted: rgba(200, 168, 75, 0.15);
+    --accent: #10b981;
+    --accent-dim: #059669;
+    --accent-muted: rgba(16, 185, 129, 0.15);
     --surface: rgba(18, 18, 22, 0.8);
     --surface-hover: rgba(255, 255, 255, 0.04);
     --border: rgba(255, 255, 255, 0.10);
-    --border-accent: rgba(200, 168, 75, 0.35);
+    --border-accent: rgba(16, 185, 129, 0.35);
     --text: #f0ede8;
     --text-dim: rgba(240, 237, 232, 0.70);
     --text-muted: rgba(240, 237, 232, 0.50);
@@ -48,8 +48,8 @@ body::before {
     inset: 0;
     z-index: -1;
     background:
-        radial-gradient(ellipse 80% 50% at 50% 0%, rgba(200, 168, 75, 0.04) 0%, transparent 60%),
-        #0a0a0c;
+        radial-gradient(ellipse 80% 50% at 50% 0%, rgba(16, 185, 129, 0.04) 0%, transparent 60%),
+        #09090b;
     pointer-events: none;
 }
 
@@ -175,14 +175,14 @@ header p {
 
 .btn-primary {
     background: var(--accent);
-    color: #0a0a0c;
+    color: #09090b;
     border-color: transparent;
     font-weight: 600;
     box-shadow: var(--shadow-sm);
 }
 
 .btn-primary i {
-    color: #0a0a0c;
+    color: #09090b;
 }
 
 .btn:hover {
@@ -224,7 +224,7 @@ textarea::placeholder {
 input:focus {
     border-color: var(--border-accent);
     background: rgba(0, 0, 0, 0.5);
-    box-shadow: 0 0 0 3px rgba(200, 168, 75, 0.12);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12);
 }
 
 /* ─── Code Display ─── */
@@ -291,9 +291,9 @@ input:focus {
 }
 
 .status-tag.waiting {
-    background: rgba(200, 168, 75, 0.1);
+    background: rgba(16, 185, 129, 0.1);
     color: var(--accent);
-    border: 1px solid rgba(200, 168, 75, 0.25);
+    border: 1px solid rgba(16, 185, 129, 0.25);
 }
 
 /* ─── Footer ─── */
@@ -384,7 +384,7 @@ textarea {
 select:focus, textarea:focus {
     border-color: var(--border-accent);
     background: rgba(0, 0, 0, 0.5);
-    box-shadow: 0 0 0 3px rgba(200, 168, 75, 0.12);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12);
 }
 
 select option {
@@ -414,7 +414,7 @@ select option {
 }
 
 .scrollable-form::-webkit-scrollbar-thumb {
-    background: rgba(200, 168, 75, 0.3);
+    background: rgba(16, 185, 129, 0.3);
     border-radius: 4px;
 }
 
@@ -456,7 +456,7 @@ select option {
 
 .step-dot.active {
     border-color: var(--accent);
-    color: #0a0a0c;
+    color: #09090b;
     background: var(--accent);
 }
 
@@ -497,8 +497,8 @@ select option {
 
 /* Info tip card */
 .info-tip {
-    background: rgba(200, 168, 75, 0.06);
-    border: 1px solid rgba(200, 168, 75, 0.18);
+    background: rgba(16, 185, 129, 0.06);
+    border: 1px solid rgba(16, 185, 129, 0.18);
     border-radius: var(--radius-sm);
     padding: 12px 16px;
     font-size: 0.82rem;

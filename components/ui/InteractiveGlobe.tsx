@@ -130,10 +130,10 @@ export default function InteractiveGlobe() {
       new THREE.Float32BufferAttribute(dotPositionsList, 3)
     );
     const dotMat = new THREE.PointsMaterial({
-      color: 0xeab308, // Gold theme color
+      color: 0x10b981, // Emerald theme color
       size: 0.022,
       transparent: true,
-      opacity: 0.75,
+      opacity: 0.78,
     });
     const dotPoints = new THREE.Points(dotGeo, dotMat);
     globeGroup.add(dotPoints);
@@ -141,10 +141,10 @@ export default function InteractiveGlobe() {
     // 4. Outer Atmosphere Ring Glow
     const haloGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.15, 32, 32);
     const haloMat = new THREE.MeshBasicMaterial({
-      color: 0xeab308,
+      color: 0x14b8a6,
       wireframe: true,
       transparent: true,
-      opacity: 0.08,
+      opacity: 0.09,
     });
     const haloMesh = new THREE.Mesh(haloGeo, haloMat);
     globeGroup.add(haloMesh);
@@ -156,7 +156,7 @@ export default function InteractiveGlobe() {
 
     // Node glowing spheres
     const nodeGeo = new THREE.SphereGeometry(0.045, 16, 16);
-    const nodeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const nodeMat = new THREE.MeshBasicMaterial({ color: 0x6ee7b7 });
 
     nodeVectors.forEach((pos) => {
       const nodeMesh = new THREE.Mesh(nodeGeo, nodeMat);
