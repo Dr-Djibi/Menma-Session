@@ -42,7 +42,6 @@ interface EnvConfig {
   stickerAuthor: string;
   databaseUrl: string;
   maxConnectedSessions: string;
-  dlxUrl: string;
 }
 
 const DEFAULT_CONFIG: EnvConfig = {
@@ -60,7 +59,6 @@ const DEFAULT_CONFIG: EnvConfig = {
   stickerAuthor: 'Dr-Djibi',
   databaseUrl: '',
   maxConnectedSessions: '5',
-  dlxUrl: 'https://menma-dlx.vercel.app/api/download',
 };
 
 export default function EnvGeneratorPage() {
@@ -161,11 +159,8 @@ export default function EnvGeneratorPage() {
       text += `DATABASE_URL="${dbUrl}"\n`;
     }
 
-    text += `\n# ─── MULTI-SESSIONS & DOWNLOADER (V2) ───\n`;
+    text += `\n# ─── MULTI-SESSIONS (V2) ───\n`;
     text += `MAX_CONNECTED_SESSIONS="${(config.maxConnectedSessions || '5').trim()}"\n`;
-    if (config.dlxUrl.trim()) {
-      text += `MENMA_DLX_URL="${config.dlxUrl.trim()}"\n`;
-    }
 
     return text;
   };
