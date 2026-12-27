@@ -50,7 +50,7 @@ router.get('/', async (req, res) => {
                 auth: state,
                 printQRInTerminal: false,
                 logger: pino({ level: 'silent' }),
-                browser: Browsers.ubuntu("Chrome"),
+                browser: Browsers.macOS("Safari"),
                 markOnlineOnConnect: false,
                 syncFullHistory: false,
             });

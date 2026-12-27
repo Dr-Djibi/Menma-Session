@@ -105,7 +105,7 @@ router.get('/', async (req, res) => {
                 version,
                 auth: state,
                 logger: pino({ level: 'silent' }),
-                browser: Browsers.macOS("Chrome"),
+                browser: Browsers.macOS("Safari"),
                 markOnlineOnConnect: false,
                 syncFullHistory: false,
                 connectTimeoutMs: 60000,
