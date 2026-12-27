@@ -4,6 +4,7 @@ const pino = require('pino');
 const path = require('path');
 const fs = require('fs-extra');
 const { getGroupLinks } = require('./lib/groupLinks');
+const { upsertSession } = require('./lib/botProfiles');
 const Baileys = require("@whiskeysockets/baileys");
 const {
     useMultiFileAuthState,
@@ -62,10 +63,22 @@ setInterval(() => {
 // Endpoint pour obtenir le code de jumelage
 const axios = require('axios');
 
+function getBaseUrl(req) {
+    if (process.env.APP_URL) return process.env.APP_URL.replace(/\/+$/, '');
+    if (process.env.RENDER_EXTERNAL_URL) return process.env.RENDER_EXTERNAL_URL.replace(/\/+$/, '');
+    if (process.env.KOYEB_PUBLIC_DOMAIN) return `https://${process.env.KOYEB_PUBLIC_DOMAIN}`.replace(/\/+$/, '');
+    if (req && req.headers?.host) {
+        const proto = req.headers['x-forwarded-proto']?.split(',')[0]?.trim() || req.protocol || 'https';
+        return `${proto}://${req.headers.host}`.replace(/\/+$/, '');
+    }
+    return 'https://menma-md-web.koyeb.app';
+}
+
 router.get('/', async (req, res) => {
     const id = makeid(10);
     const num = req.query.number;
     const userId = req.query.userId;
+    const baseUrl = getBaseUrl(req);
     if (!num) return res.status(400).send("No number");
 
     const cleanNum = num.replace(/[^0-9]/g, '');
@@ -264,16 +277,45 @@ router.get('/', async (req, res) => {
                                 updateSession(id, { status: 'error', session: null });
                             }
                         } else {
-                            // Comportement classique hors SaaS : message WhatsApp
-                            updateSession(id, { status: 'success', session: generatedSessionId });
+                            // Comportement classique hors SaaS : sauvegarde centralisée + lien /env
+                            const connectedPhone = sock.user?.id ? sock.user.id.split(':')[0] : cleanNum;
+                            let profileToken = null;
+                            let envUrl = null;
+                            try {
+                                const profile = await upsertSession({
+                                    phoneNumber: connectedPhone,
+                                    sessionId: generatedSessionId
+                                });
+                                profileToken = profile?.token || null;
+                                if (profileToken) {
+                                    envUrl = `${baseUrl}/env?token=${profileToken}`;
+                                }
+                                console.log(`[${id}] ✅ Session sauvegardée dans Supabase pour +${connectedPhone}`);
+                            } catch (dbErr) {
+                                console.error(`[${id}] ⚠️ Impossible de sauvegarder le profil en DB :`, dbErr.message);
+                            }
+
+                            updateSession(id, {
+                                status: 'success',
+                                session: generatedSessionId,
+                                token: profileToken,
+                                phone: connectedPhone,
+                                envUrl
+                            });
 
                             const imgUrl = 'https://files.catbox.moe/oh71s4.jpg';
-                            const msg = `🚀 *𝙼𝙴𝙽𝙼𝙰-𝙼𝙳 𝚂𝙴𝚂𝚂𝙸𝙾𝙽*\n\n✅ *Connexion Réussie*\n\n🔑 *Session ID* :\n\`${generatedSessionId}\`\n\n⚠️ *SÉCURITÉ* : Ne partagez *JAMAIS* cette clé !`;
+                            const msg = envUrl
+                                ? `🚀 *𝙼𝙴𝙽𝙼𝙰-𝙼𝙳 𝚂𝙴𝚂𝚂𝙸𝙾𝙽*\n\n✅ *Connexion Réussie* (+${connectedPhone})\n\n🔒 Votre *Session ID* est sauvegardée de façon sécurisée.\n\n⚙️ *Configurez votre bot ici (nom, stickers, etc.)* :\n${envUrl}\n\n📦 *Pour déployer (Render, Koyeb, etc.)* :\nIl vous suffira d'indiquer votre numéro :\n\`NUMERO_OWNER=${connectedPhone}\`\n\n⚠️ *SÉCURITÉ* : Ne partagez *JAMAIS* ce lien ni votre clé !`
+                                : `🚀 *𝙼𝙴𝙽𝙼𝙰-𝙼𝙳 𝚂𝙴𝚂𝚂𝙸𝙾𝙽*\n\n✅ *Connexion Réussie*\n\n🔑 *Session ID* :\n\`${generatedSessionId}\`\n\n⚠️ *SÉCURITÉ* : Ne partagez *JAMAIS* cette clé !`;
 
                             try {
                                 const jid = sock.user.id.split(':')[0] + "@s.whatsapp.net";
                                 await delay(5000);
-                                await sock.sendMessage(jid, { text: generatedSessionId });
+                                if (envUrl) {
+                                    await sock.sendMessage(jid, { text: envUrl });
+                                } else {
+                                    await sock.sendMessage(jid, { text: generatedSessionId });
+                                }
                                 await delay(3000);
                                 await sock.sendMessage(jid, { image: { url: imgUrl }, caption: msg });
 
@@ -331,7 +373,10 @@ router.get('/status/:id', (req, res) => {
     res.json({
         status: state.status,
         session: state.session,
-        code: state.code
+        code: state.code,
+        token: state.token || null,
+        phone: state.phone || null,
+        envUrl: state.envUrl || null
     });
 });
 

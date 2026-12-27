@@ -22,10 +22,12 @@ nextApp.prepare().then(() => {
     const pairRoute      = require('./pair');
     const dashboardRoute = require('./dashboard');
     const serveurRoute   = require('./serveur');   // chatbot centralisé
+    const configRoute    = require('./configApi'); // config centralisée des bots
 
     app.use('/api/qr',        qrRoute);
     app.use('/api/pair',      pairRoute);
     app.use('/api/dashboard', dashboardRoute);
+    app.use('/api/config',    configRoute);
     app.use('/serveur',       serveurRoute);
     // ─────────────────────────────────────────────────────────────────────────
 
